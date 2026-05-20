@@ -216,11 +216,6 @@ Invoke-WebRequest -Uri "http://localhost:5678/webhook-test/sgs-po-intake" `
 
 ---
 
-## Resume Bullet
-
-> *"Built an n8n automation workflow simulating a vendor Purchase Order intake pipeline for Saudi Ground Services — processing webhook-triggered PO submissions, validating 8 required fields, computing VAT financials, classifying orders into 4 priority tiers, logging to Google Sheets, and routing Gmail alerts — replacing manual procurement intake with a fully automated, event-driven pipeline."*
-
----
 
 ## Author
 
