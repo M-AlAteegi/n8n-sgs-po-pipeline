@@ -1,0 +1,607 @@
+{
+  "name": "SGS Vendor PO Intake Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sgs-po-intake",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "4b9307ea-d31e-48ee-9b5b-3c35d9996b0e",
+      "name": "Webhook",
+      "webhookId": "db547190-e06f-4b58-ba7c-cbcdb4ff02b8",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body;\n\n// Extract fields\nconst po_reference = body.po_reference || '';\nconst vendor_name = body.vendor_name || '';\nconst vendor_id = body.vendor_id || '';\nconst item_category = body.item_category || '';\nconst item_description = body.item_description || '';\nconst quantity = parseFloat(body.quantity) || 0;\nconst unit_price = parseFloat(body.unit_price) || 0;\nconst submitted_by = body.submitted_by || '';\n\n// Validate required fields\nconst missing = [];\nif (!po_reference) missing.push('po_reference');\nif (!vendor_name) missing.push('vendor_name');\nif (!vendor_id) missing.push('vendor_id');\nif (!item_category) missing.push('item_category');\nif (!item_description) missing.push('item_description');\nif (quantity <= 0) missing.push('quantity');\nif (unit_price <= 0) missing.push('unit_price');\nif (!submitted_by) missing.push('submitted_by');\n\n// Calculate financials\nconst subtotal = Math.round(quantity * unit_price * 100) / 100;\nconst vat = Math.round(subtotal * 0.15 * 100) / 100;\nconst total = Math.round((subtotal + vat) * 100) / 100;\n\n// Determine priority\nlet priority_flag = 'STANDARD';\nif (missing.length > 0) {\n  priority_flag = 'REJECTED';\n} else if (total >= 50000) {\n  priority_flag = 'HIGH-VALUE';\n} else if (total >= 10000) {\n  priority_flag = 'PRIORITY';\n}\n\n// Status\nconst status = missing.length > 0 ? 'REJECTED' : 'RECEIVED';\n\n// Timestamps\nconst submitted_at = new Date().toISOString();\nconst processed_at = new Date().toISOString();\n\nreturn [{\n  json: {\n    po_reference,\n    vendor_name,\n    vendor_id,\n    item_category,\n    item_description,\n    quantity,\n    unit_price,\n    subtotal,\n    vat,\n    total,\n    priority_flag,\n    status,\n    submitted_by,\n    submitted_at,\n    processed_at,\n    missing_fields: missing.join(', '),\n    validation_passed: missing.length === 0\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "066e3c05-f5cd-42cf-be95-7b6fe04d22b3",
+      "name": "Code in JavaScript",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c5839fb6-a39e-4d15-9bad-90194fe6fd91",
+              "leftValue": "={{ $json.priority_flag }}",
+              "rightValue": "STANDARD",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "5101eb4f-c667-4164-a191-ee4f48e0f842",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "17eF-zdukHlpSvQYfbRRYLolQ_I8acbCDnX-byjpk9sQ",
+          "mode": "list",
+          "cachedResultName": "SGS Vendor PO Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17eF-zdukHlpSvQYfbRRYLolQ_I8acbCDnX-byjpk9sQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17eF-zdukHlpSvQYfbRRYLolQ_I8acbCDnX-byjpk9sQ/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PO Reference": "={{ $json.po_reference }}",
+            "Vendor Name": "={{ $json.vendor_name }}",
+            "Vendor ID": "={{ $json.vendor_id }}",
+            "Item Category": "={{ $json.item_category }}",
+            "Item Description": "={{ $json.item_description }}",
+            "Quantity": "={{ $json.quantity }}",
+            "Unit Price (SAR)": "={{ $json.unit_price }}",
+            "Subtotal (SAR)": "={{ $json.subtotal }}",
+            "VAT (SAR)": "={{ $json.vat }}",
+            "Total (SAR)": "={{ $json.total }}",
+            "Priority Flag": "={{ $json.priority_flag }}",
+            "Status": "={{ $json.status }}",
+            "Submitted At": "={{ $json.submitted_at }}",
+            "Processed At": "={{ $json.processed_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "PO Reference",
+              "displayName": "PO Reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor Name",
+              "displayName": "Vendor Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor ID",
+              "displayName": "Vendor ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item Category",
+              "displayName": "Item Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item Description",
+              "displayName": "Item Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Unit Price (SAR)",
+              "displayName": "Unit Price (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Subtotal (SAR)",
+              "displayName": "Subtotal (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "VAT (SAR)",
+              "displayName": "VAT (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total (SAR)",
+              "displayName": "Total (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority Flag",
+              "displayName": "Priority Flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Submitted At",
+              "displayName": "Submitted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Processed At",
+              "displayName": "Processed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        592,
+        -64
+      ],
+      "id": "9e4d61c4-3ab9-4c91-83cb-fbc4b887cd65",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "3L4uZ8iVeGqIrQJp",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=m7mdateegi@gmail.com",
+        "subject": "=[SGS PO Alert] {{ $('Code in JavaScript').item.json.priority_flag }} - {{ $('Code in JavaScript').item.json.po_reference }}",
+        "message": "=<h2>SGS Purchase Order Alert</h2>\n<p>A new Purchase Order has been received and flagged as <strong>{{ $('Code in JavaScript').item.json.priority_flag }}</strong>.</p>\n<table border=\"1\" cellpadding=\"8\" style=\"border-collapse:collapse;\">\n  <tr><td><strong>PO Reference</strong></td><td>{{ $('Code in JavaScript').item.json.po_reference }}</td></tr>\n  <tr><td><strong>Vendor</strong></td><td>{{ $('Code in JavaScript').item.json.vendor_name }}</td></tr>\n  <tr><td><strong>Item</strong></td><td>{{ $('Code in JavaScript').item.json.item_description }}</td></tr>\n  <tr><td><strong>Quantity</strong></td><td>{{ $('Code in JavaScript').item.json.quantity }}</td></tr>\n  <tr><td><strong>Total (incl. VAT)</strong></td><td>SAR {{ $('Code in JavaScript').item.json.total }}</td></tr>\n  <tr><td><strong>Status</strong></td><td>{{ $('Code in JavaScript').item.json.status }}</td></tr>\n  <tr><td><strong>Submitted At</strong></td><td>{{ $('Code in JavaScript').item.json.submitted_at }}</td></tr>\n</table>\n<p>Please review this PO in the <a href=\"https://docs.google.com/spreadsheets\">SGS Vendor PO Tracker</a>.</p>\n<p><em>This is an automated notification from the SGS Vendor PO Intake Pipeline.</em></p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "e2c21c23-e3a3-4fe6-8f3e-a6a8d32b573f",
+      "name": "Send a message",
+      "webhookId": "646c6058-cf89-4952-abec-262bfbf57f9a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "EWfEjG6koPw8fs5Q",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "17eF-zdukHlpSvQYfbRRYLolQ_I8acbCDnX-byjpk9sQ",
+          "mode": "list",
+          "cachedResultName": "SGS Vendor PO Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17eF-zdukHlpSvQYfbRRYLolQ_I8acbCDnX-byjpk9sQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17eF-zdukHlpSvQYfbRRYLolQ_I8acbCDnX-byjpk9sQ/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PO Reference": "={{ $json.po_reference }}",
+            "Vendor Name": "={{ $json.vendor_name }}",
+            "Vendor ID": "={{ $json.vendor_id }}",
+            "Item Category": "={{ $json.item_category }}",
+            "Item Description": "={{ $json.item_description}}",
+            "Quantity": "={{ $json.quantity }}",
+            "Unit Price (SAR)": "={{ $json.unit_price }}",
+            "Subtotal (SAR)": "={{ $json.subtotal }}",
+            "VAT (SAR)": "={{ $json.vat }}",
+            "Total (SAR)": "={{ $json.total }}",
+            "Priority Flag": "={{ $json.priority_flag }}",
+            "Status": "={{ $json.status }}",
+            "Submitted At": "={{ $json.submitted_at }}",
+            "Processed At": "={{ $json.processed_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "PO Reference",
+              "displayName": "PO Reference",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor Name",
+              "displayName": "Vendor Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Vendor ID",
+              "displayName": "Vendor ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item Category",
+              "displayName": "Item Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Item Description",
+              "displayName": "Item Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Quantity",
+              "displayName": "Quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Unit Price (SAR)",
+              "displayName": "Unit Price (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Subtotal (SAR)",
+              "displayName": "Subtotal (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "VAT (SAR)",
+              "displayName": "VAT (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Total (SAR)",
+              "displayName": "Total (SAR)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Priority Flag",
+              "displayName": "Priority Flag",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Submitted At",
+              "displayName": "Submitted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Processed At",
+              "displayName": "Processed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        592,
+        96
+      ],
+      "id": "f5351cf3-0453-4468-be4d-a8a0d5271c7f",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "3L4uZ8iVeGqIrQJp",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2510acda-7fb3-453c-b09d-118fa0455684",
+              "leftValue": "={{ $('Code in JavaScript').item.json.priority_flag }}",
+              "rightValue": "REJECTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        752,
+        -128
+      ],
+      "id": "4368c866-21f0-48f3-a3e5-447078bffb72",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "sendTo": "m7mdateegi@gmail.com",
+        "subject": "=[SGS PO REJECTED] {{ $('Code in JavaScript').item.json.po_reference }} - Missing Fields",
+        "message": "=<h2 style=\"color: #cc0000;\">Purchase Order Rejected</h2> <p>The following PO submission has been rejected due to missing or invalid fields.</p> <table border=\"1\" cellpadding=\"8\" style=\"border-collapse:collapse;\">   <tr><td><strong>PO Reference</strong></td><td>{{ $('Code in JavaScript').item.json.po_reference }}</td></tr>   <tr><td><strong>Vendor</strong></td><td>{{ $('Code in JavaScript').item.json.vendor_name }}</td></tr>   <tr><td><strong>Missing Fields</strong></td><td style=\"color:red;\">{{ $('Code in JavaScript').item.json.missing_fields }}</td></tr>   <tr><td><strong>Submitted By</strong></td><td>{{ $('Code in JavaScript').item.json.submitted_by }}</td></tr>   <tr><td><strong>Submitted At</strong></td><td>{{ $('Code in JavaScript').item.json.submitted_at }}</td></tr> </table> <p>Please resubmit with all required fields completed.</p> <p><em>SGS Vendor PO Intake Pipeline — Automated Validation</em></p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        -176
+      ],
+      "id": "3593f235-3868-458a-a45e-d789fa77d133",
+      "name": "Send a message1",
+      "webhookId": "9022f49b-2106-48d9-8369-1cdad2b8370f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "EWfEjG6koPw8fs5Q",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "QIQmNYb3ahwlEYYB",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "2799ad81-e140-4dcb-8af2-cc8c0e09f47d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7ecf857ee8be958211edf1bfb825220bbb4f2ec1131795241c7025dfb62a8995"
+  },
+  "id": "zobVxGDgd6Upqac0",
+  "tags": []
+}

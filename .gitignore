@@ -1,0 +1,6 @@
+﻿# Demo video (too large for GitHub)
+*.mp4
+
+# n8n data
+*.sqlite
+.n8n/
